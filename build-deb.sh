@@ -64,7 +64,7 @@ cat > "$STAGE/DEBIAN/control" <<EOF
 Package: cosmicshot
 Version: $VER
 Architecture: all
-Maintainer: David Boulay <david.boulay@lojel.com>
+Maintainer: David Boulay <89959743+davidboulay@users.noreply.github.com>
 Installed-Size: $SIZE_KB
 Depends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-gtklayershell-0.1, python3-pil, python3-requests, wl-clipboard
 Recommends: gir1.2-ayatanaappindicator3-0.1 | gir1.2-appindicator3-0.1, python3-gst-1.0, gstreamer1.0-pipewire, gstreamer1.0-plugins-good, gstreamer1.0-vaapi, gstreamer1.0-plugins-bad, gstreamer1.0-libav

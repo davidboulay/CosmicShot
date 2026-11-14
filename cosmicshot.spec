@@ -97,29 +97,29 @@ done
 %{_datadir}/icons/hicolor/*/apps/cosmicshot.png
 
 %changelog
-* Fri Nov 13 2026 David Boulay <david.boulay@lojel.com> - 1.9.2-1
+* Fri Nov 13 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.9.2-1
 - Settings > Saving: option to choose the file name and location on every Save
 - Settings > Saving: pick the screenshot folder without editing config.json
 
-* Fri Nov 13 2026 David Boulay <david.boulay@lojel.com> - 1.9.1-1
+* Fri Nov 13 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.9.1-1
 - Ellipses and step markers no longer draw a stray line to a text label
 
-* Thu Nov 12 2026 David Boulay <david.boulay@lojel.com> - 1.9.0-1
+* Thu Nov 12 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.9.0-1
 - KDE Plasma: shortcuts recorded in Settings are registered with KDE and work right away
 - COSMIC: shortcuts with Shift + a number or symbol now trigger (#7)
 - Settings shows shortcut errors and confirmations right under the shortcut
 
-* Tue Nov 10 2026 David Boulay <david.boulay@lojel.com> - 1.8.0-1
+* Tue Nov 10 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.8.0-1
 - Editor sizes to the screen it opens on; compact toolbar
 - A minimized editor no longer blocks the next capture
 - Redesigned editor and Settings; new spotlight and hand icons
 - Easier sliders (full-knob hit area, finer low values)
 
-* Tue Nov 10 2026 David Boulay <david.boulay@lojel.com> - 1.7.0-1
+* Tue Nov 10 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.7.0-1
 - KDE Plasma support: capture through Spectacle (native resolution, no portal
   prompt); editor never upscales on Plasma
 
-* Sat Oct 24 2026 David Boulay <david.boulay@lojel.com> - 1.6.0-1
+* Sat Oct 24 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.6.0-1
 - Version now comes from build-rpm.sh (cosmicshot/config.py); fixed Fedora
   package names; launcher pins /usr/bin/python3
 
