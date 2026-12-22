@@ -39,7 +39,20 @@ def _set_branding():
 _capture_lock = None
 
 
-def _run_editor(pil_image, cfg):
+def _maybe_auto_copy(pil_image, cfg):
+    """Copy a fresh capture to the clipboard when auto_copy_on_capture is on."""
+    if not cfg.get("auto_copy_on_capture"):
+        return
+    from .imaging import pil_to_surface
+    surf, _buf = pil_to_surface(pil_image)
+    ok = export.copy_to_clipboard(surf)
+    if not ok:
+        export.notify("Copy failed")
+    elif cfg.get("notify_on_action"):
+        export.notify("Copied to clipboard")
+
+
+def _run_editor(pil_image, cfg, auto_copy=False):
     # The capture is done: release the lock before the editor opens, so the
     # next screenshot can start even while this editor is open — or minimized
     # and out of sight. (Raising a minimized window from another process isn't
@@ -48,6 +61,8 @@ def _run_editor(pil_image, cfg):
     # left the user stuck behind "a capture is already in progress".)
     if _capture_lock is not None:
         _capture_lock.release()
+    if auto_copy:
+        _maybe_auto_copy(pil_image, cfg)
     from .editor import Editor
     Editor(pil_image, cfg).run()
 
@@ -80,11 +95,7 @@ def _edit_region(shot_path, rect, cfg):
     x, y, w, h = capture.ImageMap(img.width, img.height).rect(*rect)
     img = img.crop((max(0, x), max(0, y),
                     min(x + w, img.width), min(y + h, img.height)))
-    if cfg.get("auto_copy_on_capture"):
-        from .imaging import pil_to_surface
-        surf, _buf = pil_to_surface(img)
-        export.copy_to_clipboard(surf)
-    _run_editor(img, cfg)
+    _run_editor(img, cfg, auto_copy=True)
 
 
 def mode_full(cfg):
@@ -100,7 +111,7 @@ def mode_full(cfg):
         m.x, m.y, m.width, m.height)
     img = img.crop((max(0, x), max(0, y),
                     min(x + w, img.width), min(y + h, img.height)))
-    _run_editor(img, cfg)
+    _run_editor(img, cfg, auto_copy=True)
 
 
 def mode_window(cfg):
@@ -113,7 +124,7 @@ def mode_window(cfg):
         # native resolution.
         shot_path = capture.window_under_cursor()
         if shot_path:
-            _run_editor(Image.open(shot_path).convert("RGBA"), cfg)
+            _run_editor(Image.open(shot_path).convert("RGBA"), cfg, auto_copy=True)
         return
     from . import windows
     wins = windows.list_windows()
@@ -121,7 +132,7 @@ def mode_window(cfg):
         shot_path = capture.portal_interactive()  # fallback
         if not shot_path or not os.path.exists(shot_path):
             return
-        _run_editor(Image.open(shot_path).convert("RGBA"), cfg)
+        _run_editor(Image.open(shot_path).convert("RGBA"), cfg, auto_copy=True)
         return
 
     monitors = capture.list_monitors()
@@ -134,7 +145,7 @@ def mode_window(cfg):
     x, y, w, h = capture.ImageMap(full.width, full.height, monitors).rect(*rect)
     img = full.crop((max(0, x), max(0, y),
                      min(x + w, full.width), min(y + h, full.height)))
-    _run_editor(img, cfg)
+    _run_editor(img, cfg, auto_copy=True)
 
 
 def _pick_rect(target):
@@ -180,11 +191,7 @@ def mode_scroll(cfg, target="region"):
     stitched = scroll.stitch(frames)
     if stitched is None:
         return
-    if cfg.get("auto_copy_on_capture"):
-        from .imaging import pil_to_surface
-        surf, _buf = pil_to_surface(stitched.convert("RGBA"))
-        export.copy_to_clipboard(surf)
-    _run_editor(stitched.convert("RGBA"), cfg)
+    _run_editor(stitched.convert("RGBA"), cfg, auto_copy=True)
 
 
 def mode_record(cfg, target="region"):

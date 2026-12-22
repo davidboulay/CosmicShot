@@ -143,6 +143,7 @@ class SettingsWindow:
         scroller.add(root)
         root.pack_start(self._version_section(), False, False, 0)
         root.pack_start(self._saving_section(), False, False, 0)
+        root.pack_start(self._editor_section(), False, False, 0)
         root.pack_start(self._shortcuts_section(), False, False, 0)
         root.pack_start(self._upload_section(), False, False, 0)
 
@@ -449,6 +450,64 @@ class SettingsWindow:
         self.cfg["save_dir"] = path
         config.save(self.cfg)
         self._sync_save_note(saved=True)
+
+    # -- capture & editor ------------------------------------------------
+    def _editor_section(self):
+        """Auto-copy, notifications, default tool, and remembered style."""
+        self._auto_copy = Gtk.Switch()
+        self._auto_copy.set_active(bool(self.cfg.get("auto_copy_on_capture", False)))
+        self._auto_copy.connect("notify::active",
+                                lambda sw, _p: self._on_editor_switch(
+                                    "auto_copy_on_capture", sw))
+
+        self._notify_action = Gtk.Switch()
+        self._notify_action.set_active(bool(self.cfg.get("notify_on_action", False)))
+        self._notify_action.connect("notify::active",
+                                    lambda sw, _p: self._on_editor_switch(
+                                        "notify_on_action", sw))
+
+        self._default_tool = Gtk.ComboBoxText()
+        cur_tool = self.cfg.get("default_tool", "arrow")
+        active_idx = 0
+        for i, (tid, label) in enumerate(config.EDITOR_TOOLS):
+            self._default_tool.append(tid, label)
+            if tid == cur_tool:
+                active_idx = i
+        self._default_tool.set_active(active_idx)
+        self._default_tool.connect("changed", self._on_default_tool_changed)
+
+        self._remember_style = Gtk.Switch()
+        self._remember_style.set_active(bool(self.cfg.get("remember_tool_style", False)))
+        self._remember_style.connect("notify::active",
+                                     lambda sw, _p: self._on_editor_switch(
+                                         "remember_tool_style", sw))
+
+        card = _card([
+            _row("Copy automatically on capture", self._auto_copy,
+                 "Put the screenshot on the clipboard as soon as the editor opens."),
+            _row("Show action notifications", self._notify_action,
+                 "Notify when a screenshot is copied or saved."),
+            _row("Default tool", self._default_tool,
+                 "Active tool when the editor opens."),
+            _row("Remember last color and thickness", self._remember_style,
+                 "Keep your last chosen colour and stroke width across captures."),
+        ])
+        self._editor_note = _footer("Takes effect on the next capture.")
+        return _section("Capture & Editor", card, self._editor_note)
+
+    def _on_editor_switch(self, key, btn):
+        val = btn.get_active()
+        self.cfg[key] = val
+        config.update({key: val})
+        self._editor_note.set_text("Saved. Takes effect on the next capture.")
+
+    def _on_default_tool_changed(self, combo):
+        tid = combo.get_active_id()
+        if not tid:
+            return
+        self.cfg["default_tool"] = tid
+        config.update({"default_tool": tid})
+        self._editor_note.set_text("Saved. Takes effect on the next capture.")
 
     def _upload_section(self):
         """Cloud upload: on/off, host preset, or a custom endpoint (issue #4)."""

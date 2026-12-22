@@ -163,9 +163,12 @@ class Editor(Gtk.Window):
         self.redo_stack = []
         self.counter_value = 1
 
-        self.tool = "arrow"
+        valid_tools = {k for k, _label, _glyph in TOOLS}
+        default_tool = self.cfg.get("default_tool", "arrow")
+        self.tool = default_tool if default_tool in valid_tools else "arrow"
         self.color = self.cfg["default_color"]
         self.width = float(self.cfg["default_width"])
+        self._style_save_src = None
         self.font_size = float(self.cfg["default_font_size"])
         self.text_font = self.cfg.get("default_font", "Sans")
         self.blur_block = int(self.cfg.get("pixelate_block", 12))
@@ -231,7 +234,7 @@ class Editor(Gtk.Window):
         self.set_position(Gtk.WindowPosition.CENTER)
         self.connect("key-press-event", self.on_key)
         self.connect("delete-event", self.on_delete_event)
-        self.connect("destroy", lambda *_: Gtk.main_quit())
+        self.connect("destroy", self._on_destroy)
 
         self._build_ui()
         self._apply_window_sizing()
@@ -643,7 +646,8 @@ class Editor(Gtk.Window):
         self.connect("notify::scale-factor", lambda *_: self._recolor_icons())
 
         # everything is built now -> activate the default tool
-        self.tool_buttons["arrow"].set_active(True)
+        self.tool_buttons[self.tool].set_active(True)
+        self._recolor_icons()
         self._update_tool_controls()
 
     # Tools after which a hairline divider is drawn (select | shapes | ink |
@@ -842,8 +846,39 @@ class Editor(Gtk.Window):
         self._coalesce = (key, now)
         self._push_undo()
 
+    def _persist_style(self, immediate=False):
+        """Persist colour and stroke thickness when remember_tool_style is on."""
+        if not self.cfg.get("remember_tool_style"):
+            return
+        w = int(round(self.width)) if float(self.width).is_integer() else self.width
+        self.cfg["default_color"] = self.color
+        self.cfg["default_width"] = w
+        if getattr(self, "_style_save_src", None):
+            GLib.source_remove(self._style_save_src)
+            self._style_save_src = None
+        if immediate:
+            config.update({"default_color": self.color, "default_width": w})
+        else:
+            self._style_save_src = GLib.timeout_add(250, self._flush_style_save)
+
+    def _flush_style_save(self):
+        self._style_save_src = None
+        if self.cfg.get("remember_tool_style"):
+            config.update({
+                "default_color": self.cfg["default_color"],
+                "default_width": self.cfg["default_width"],
+            })
+        return False
+
+    def _on_destroy(self, *_):
+        if getattr(self, "_style_save_src", None):
+            GLib.source_remove(self._style_save_src)
+            self._flush_style_save()
+        Gtk.main_quit()
+
     def _on_width_changed(self, value):
         self.width = value
+        self._persist_style(immediate=False)
         sel = self.selected
         if sel is not None and hasattr(sel, "width"):
             self._coalesced_undo(("width", id(sel)))
@@ -1225,6 +1260,7 @@ class Editor(Gtk.Window):
         rgba = Gdk.RGBA(); rgba.parse(hexc)
         self.color_btn.set_rgba(rgba)
         self._update_swatch_selection(hexc)
+        self._persist_style(immediate=True)
         self._apply_color_to_selected(hexc)
 
     def on_custom_color(self, btn):
@@ -1232,6 +1268,7 @@ class Editor(Gtk.Window):
         self.color = "#%02x%02x%02x" % (int(rgba.red * 255), int(rgba.green * 255),
                                         int(rgba.blue * 255))
         self._update_swatch_selection(self.color)  # clears the preset rings
+        self._persist_style(immediate=True)
         self._apply_color_to_selected(self.color)
 
     def _apply_color_to_selected(self, hexc):

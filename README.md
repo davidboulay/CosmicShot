@@ -130,8 +130,9 @@ path instead. Use the per-user `./install.sh` on Plasma.
 - **Copy to clipboard** or **Save PNG** — the toolbar buttons (or `Ctrl+S`).
   Save goes straight into your screenshot folder, or, with **Ask where to save
   each time** on (Settings → Saving), opens a Save-as dialog.
-- **Settings** — version, one-click updates, save folder / ask-on-save, global keyboard shortcuts, and the
-  upload host (or no Upload button at all).
+- **Settings** — version, one-click updates, save folder / ask-on-save,
+  auto-copy & notifications, default editor tool / remembered style, global
+  keyboard shortcuts, and the upload host (or no Upload button at all).
 - **Panel tray icon** with a capture/record menu, auto-started at login.
 
 ## Other ways to install
@@ -282,6 +283,8 @@ fails to parse is ignored (with a warning on stderr), which looks exactly like
   "filename_pattern": "CosmicShot_%Y-%m-%d_%H-%M-%S.png",
   "default_color": "#ff3b30",
   "default_width": 4,
+  "default_tool": "arrow",     // tool active when the editor opens ("pen", "select", …)
+  "remember_tool_style": false,// true: persist last colour and stroke width
   "palette": ["#ff3b30", "#ff9500", "...", "#ffffff"],
   "pixelate_block": 12,        // default blur tool strength
   "spotlight_darkness": 0.6,   // 0..0.95
@@ -291,6 +294,7 @@ fails to parse is ignored (with a warning on stderr), which looks exactly like
   "crop_ratio": "Free",        // or "1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16"
   "auto_copy_on_capture": false,
   "copy_on_save": true,        // also copy when saving / pinning
+  "notify_on_action": false,   // true: notify on copy / save / auto-copy
   "auto_update": false,        // check GitHub for updates on launch + periodically
   "video_save_dir": null,      // last folder used to save a recording
 

@@ -79,9 +79,30 @@ def save_to_disk(surface, cfg=None, path=None):
     return str(path)
 
 
+_NOTIFY_INIT = False
+
+
+def _notify_gi(summary, body, icon):
+    """Send a notification via libnotify (works even without notify-send)."""
+    global _NOTIFY_INIT
+    try:
+        import gi
+        gi.require_version("Notify", "0.7")
+        from gi.repository import Notify
+        if not _NOTIFY_INIT:
+            Notify.init(config.APP_NAME)
+            _NOTIFY_INIT = True
+        n = Notify.Notification.new(summary, body or None, icon or None)
+        return bool(n.show())
+    except Exception:
+        return False
+
+
 def notify(summary, body="", path=None):
     # Use the screenshot as the notification image when available, else the app icon.
     icon = path if (path and os.path.exists(path)) else (config.icon_path() or "")
+    if _notify_gi(summary, body, icon):
+        return
     try:
         args = ["notify-send", "-a", config.APP_NAME]
         if icon:
