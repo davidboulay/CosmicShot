@@ -1,6 +1,7 @@
 """Render annotations to a final image and hand it off (clipboard / file / pin)."""
 import os
 import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -79,6 +80,19 @@ def save_to_disk(surface, cfg=None, path=None):
     return str(path)
 
 
+# What notify-send does, for systems without it.
+_NOTIFY_DBUS = """
+import sys
+from gi.repository import Gio, GLib
+app, icon, summary, body = sys.argv[1:]
+Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+    "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+    "org.freedesktop.Notifications", "Notify",
+    GLib.Variant("(susssasa{sv}i)", (app, 0, icon, summary, body, [], {}, -1)),
+    None, Gio.DBusCallFlags.NONE, 10000)
+"""
+
+
 def notify(summary, body="", path=None):
     # Use the screenshot as the notification image when available, else the app icon.
     icon = path if (path and os.path.exists(path)) else (config.icon_path() or "")
@@ -89,4 +103,7 @@ def notify(summary, body="", path=None):
         args += [summary, body]
         subprocess.Popen(args)
     except FileNotFoundError:
-        pass
+        # Not installed everywhere (libnotify-bin on Pop!_OS). Its own process,
+        # so a stuck notification service can never hold the editor back.
+        subprocess.Popen([sys.executable, "-c", _NOTIFY_DBUS, config.APP_NAME,
+                          icon, summary, body], stderr=subprocess.DEVNULL)
