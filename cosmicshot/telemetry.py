@@ -93,9 +93,7 @@ def enabled():
 def set_enabled(on):
     """Store the choice. Off also forgets the install id and the counters, so
     turning the stats on again later starts as a new, unlinked install."""
-    cfg = config.load()
-    cfg["usage_stats"] = bool(on)
-    config.save(cfg)
+    config.update({"usage_stats": bool(on)})
     if on:
         report_async()
     else:

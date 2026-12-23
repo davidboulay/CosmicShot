@@ -166,9 +166,12 @@ class Editor(Gtk.Window):
         self.redo_stack = []
         self.counter_value = 1
 
-        self.tool = "arrow"
+        valid_tools = {k for k, _label, _glyph in TOOLS}
+        default_tool = self.cfg.get("default_tool", "arrow")
+        self.tool = default_tool if default_tool in valid_tools else "arrow"
         self.color = self.cfg["default_color"]
         self.width = float(self.cfg["default_width"])
+        self._style_save_src = None
         self.font_size = float(self.cfg["default_font_size"])
         self.text_font = self.cfg.get("default_font", "Sans")
         self.blur_block = int(self.cfg.get("pixelate_block", 12))
@@ -236,7 +239,7 @@ class Editor(Gtk.Window):
         self.set_position(Gtk.WindowPosition.CENTER)
         self.connect("key-press-event", self.on_key)
         self.connect("delete-event", self.on_delete_event)
-        self.connect("destroy", lambda *_: Gtk.main_quit())
+        self.connect("destroy", self._on_destroy)
 
         self._build_ui()
         self._apply_window_sizing()
@@ -650,7 +653,8 @@ class Editor(Gtk.Window):
         self.connect("notify::scale-factor", lambda *_: self._recolor_icons())
 
         # everything is built now -> activate the default tool
-        self.tool_buttons["arrow"].set_active(True)
+        self.tool_buttons[self.tool].set_active(True)
+        self._recolor_icons()
         self._update_tool_controls()
 
     # Tools after which a hairline divider is drawn (select | shapes | ink |
@@ -849,8 +853,39 @@ class Editor(Gtk.Window):
         self._coalesce = (key, now)
         self._push_undo()
 
+    def _persist_style(self, immediate=False):
+        """Persist color and stroke thickness when remember_tool_style is on."""
+        if not self.cfg.get("remember_tool_style"):
+            return
+        w = int(round(self.width)) if float(self.width).is_integer() else self.width
+        self.cfg["default_color"] = self.color
+        self.cfg["default_width"] = w
+        if getattr(self, "_style_save_src", None):
+            GLib.source_remove(self._style_save_src)
+            self._style_save_src = None
+        if immediate:
+            config.update({"default_color": self.color, "default_width": w})
+        else:
+            self._style_save_src = GLib.timeout_add(250, self._flush_style_save)
+
+    def _flush_style_save(self):
+        self._style_save_src = None
+        if self.cfg.get("remember_tool_style"):
+            config.update({
+                "default_color": self.cfg["default_color"],
+                "default_width": self.cfg["default_width"],
+            })
+        return False
+
+    def _on_destroy(self, *_):
+        if getattr(self, "_style_save_src", None):
+            GLib.source_remove(self._style_save_src)
+            self._flush_style_save()
+        Gtk.main_quit()
+
     def _on_width_changed(self, value):
         self.width = value
+        self._persist_style(immediate=False)
         sel = self.selected
         if sel is not None and hasattr(sel, "width"):
             self._coalesced_undo(("width", id(sel)))
@@ -863,17 +898,17 @@ class Editor(Gtk.Window):
     def _on_snap_toggled(self, btn):
         self.snap_angles = btn.get_active()
         self.cfg["angle_snap_lock"] = self.snap_angles
-        config.save(self.cfg)
+        config.update({"angle_snap_lock": self.cfg["angle_snap_lock"]})
 
     def _on_straight_toggled(self, btn):
         self.highlight_straight = btn.get_active()
         self.cfg["highlight_straight"] = self.highlight_straight
-        config.save(self.cfg)
+        config.update({"highlight_straight": self.cfg["highlight_straight"]})
 
     def _on_circle_toggled(self, btn):
         self.circle_lock = btn.get_active()
         self.cfg["ellipse_circle_lock"] = self.circle_lock
-        config.save(self.cfg)
+        config.update({"ellipse_circle_lock": self.cfg["ellipse_circle_lock"]})
         # Ticking it with a circle-able shape selected reshapes it right away.
         if isinstance(self.selected, tools.Ellipse) and self.circle_lock:
             self._push_undo()
@@ -884,7 +919,7 @@ class Editor(Gtk.Window):
         label = label or "Free"
         self.crop_ratio = dict(CROP_RATIOS).get(label)
         self.cfg["crop_ratio"] = label
-        config.save(self.cfg)
+        config.update({"crop_ratio": self.cfg["crop_ratio"]})
         # Re-fit a crop already on screen so the choice is visible immediately.
         if self.crop_rect:
             x, y, w, h = self.crop_rect
@@ -1232,6 +1267,7 @@ class Editor(Gtk.Window):
         rgba = Gdk.RGBA(); rgba.parse(hexc)
         self.color_btn.set_rgba(rgba)
         self._update_swatch_selection(hexc)
+        self._persist_style(immediate=True)
         self._apply_color_to_selected(hexc)
 
     def on_custom_color(self, btn):
@@ -1239,6 +1275,7 @@ class Editor(Gtk.Window):
         self.color = "#%02x%02x%02x" % (int(rgba.red * 255), int(rgba.green * 255),
                                         int(rgba.blue * 255))
         self._update_swatch_selection(self.color)  # clears the preset rings
+        self._persist_style(immediate=True)
         self._apply_color_to_selected(self.color)
 
     def _apply_color_to_selected(self, hexc):

@@ -144,6 +144,7 @@ class SettingsWindow:
         root.pack_start(self._version_section(), False, False, 0)
         root.pack_start(self._saving_section(), False, False, 0)
         root.pack_start(self._history_section(), False, False, 0)
+        root.pack_start(self._editor_section(), False, False, 0)
         root.pack_start(self._shortcuts_section(), False, False, 0)
         root.pack_start(self._upload_section(), False, False, 0)
         root.pack_start(self._privacy_section(), False, False, 0)
@@ -200,7 +201,7 @@ class SettingsWindow:
 
     def _on_auto_toggled(self, btn):
         self.cfg["auto_update"] = btn.get_active()
-        config.save(self.cfg)
+        config.update({"auto_update": self.cfg["auto_update"]})
 
     def _check(self, manual=False):
         self._status.set_text("Checking for updates…")
@@ -383,7 +384,7 @@ class SettingsWindow:
         else:
             sc[action_id] = accel
         self.cfg["shortcuts"] = sc
-        config.save(self.cfg)
+        config.update({"shortcuts": self.cfg["shortcuts"]})
         self._show_accel(action_id, accel)
         try:
             changed = shortcuts.apply(sc)
@@ -441,7 +442,7 @@ class SettingsWindow:
 
     def _on_ask_save_toggled(self, btn):
         self.cfg["ask_save_location"] = btn.get_active()
-        config.save(self.cfg)
+        config.update({"ask_save_location": self.cfg["ask_save_location"]})
         self._sync_save_note(saved=True)
 
     def _on_save_dir_set(self, chooser):
@@ -449,7 +450,7 @@ class SettingsWindow:
         if not path:
             return
         self.cfg["save_dir"] = path
-        config.save(self.cfg)
+        config.update({"save_dir": self.cfg["save_dir"]})
         self._sync_save_note(saved=True)
 
     # -- recent screenshots ----------------------------------------------
@@ -477,7 +478,7 @@ class SettingsWindow:
     def _on_history_size(self, combo):
         n = self._sizes[combo.get_active()]
         self.cfg["history_size"] = n
-        config.save(self.cfg)
+        config.update({"history_size": self.cfg["history_size"]})
         history.prune(n)
         self._history_note.set_text(
             f"Saved. The last {n} screenshots are kept." if n
@@ -487,6 +488,61 @@ class SettingsWindow:
         from . import gallery
         if gallery.confirm_clear(self.win):
             self._history_note.set_text("The recent screenshots were deleted.")
+
+    # -- capture & editor ------------------------------------------------
+    def _editor_section(self):
+        """Auto-copy, notifications, default tool, and remembered style."""
+        self._auto_copy = Gtk.Switch()
+        self._auto_copy.set_active(bool(self.cfg.get("auto_copy_on_capture", False)))
+        self._auto_copy.connect("notify::active",
+                                lambda sw, _p: self._on_editor_switch(
+                                    "auto_copy_on_capture", sw))
+
+        self._notify_action = Gtk.Switch()
+        self._notify_action.set_active(bool(self.cfg.get("notify_on_action", False)))
+        self._notify_action.connect("notify::active",
+                                    lambda sw, _p: self._on_editor_switch(
+                                        "notify_on_action", sw))
+
+        self._default_tool = Gtk.ComboBoxText()
+        for tid, label in config.EDITOR_TOOLS:
+            self._default_tool.append(tid, label)
+        if not self._default_tool.set_active_id(self.cfg.get("default_tool")):
+            self._default_tool.set_active_id("arrow")  # what the editor falls back to
+        self._default_tool.connect("changed", self._on_default_tool_changed)
+
+        self._remember_style = Gtk.Switch()
+        self._remember_style.set_active(bool(self.cfg.get("remember_tool_style", False)))
+        self._remember_style.connect("notify::active",
+                                     lambda sw, _p: self._on_editor_switch(
+                                         "remember_tool_style", sw))
+
+        card = _card([
+            _row("Copy automatically on capture", self._auto_copy,
+                 "Off: use the Copy button in the editor."),
+            _row("Show action notifications", self._notify_action,
+                 "Notify when a screenshot is copied or saved."),
+            _row("Default tool", self._default_tool,
+                 "Active tool when the editor opens."),
+            _row("Remember last color and thickness", self._remember_style,
+                 "Keep your last chosen color and stroke width across captures."),
+        ])
+        self._editor_note = _footer("Takes effect on the next capture.")
+        return _section("Capture & Editor", card, self._editor_note)
+
+    def _on_editor_switch(self, key, btn):
+        val = btn.get_active()
+        self.cfg[key] = val
+        config.update({key: val})
+        self._editor_note.set_text("Saved. Takes effect on the next capture.")
+
+    def _on_default_tool_changed(self, combo):
+        tid = combo.get_active_id()
+        if not tid:
+            return
+        self.cfg["default_tool"] = tid
+        config.update({"default_tool": tid})
+        self._editor_note.set_text("Saved. Takes effect on the next capture.")
 
     def _upload_section(self):
         """Cloud upload: on/off, host preset, or a custom endpoint (issue #4)."""
@@ -557,7 +613,7 @@ class SettingsWindow:
 
     def _on_upload_toggled(self, btn):
         self.cfg["upload_enabled"] = btn.get_active()
-        config.save(self.cfg)
+        config.update({"upload_enabled": self.cfg["upload_enabled"]})
         self._sync_upload_rows()
         self._upload_note.set_text("Saved. Takes effect on the next capture.")
 
@@ -569,8 +625,9 @@ class SettingsWindow:
             self._upload_url.set_text(url)
             self._upload_field.set_text(field)
             self._upload_extra.set_text(json.dumps(extra))
-            self.cfg.update(upload_service=url, upload_field=field, upload_extra=dict(extra))
-            config.save(self.cfg)
+            values = {"upload_service": url, "upload_field": field, "upload_extra": dict(extra)}
+            self.cfg.update(values)
+            config.update(values)
             self._upload_note.set_text("Saved. Takes effect on the next capture.")
         self._sync_upload_rows()
 
@@ -590,8 +647,9 @@ class SettingsWindow:
         if not url.startswith(("http://", "https://")):
             self._upload_note.set_text("Endpoint URL must start with http:// or https://; not saved.")
             return
-        self.cfg.update(upload_service=url, upload_field=field, upload_extra=extra)
-        config.save(self.cfg)
+        values = {"upload_service": url, "upload_field": field, "upload_extra": extra}
+        self.cfg.update(values)
+        config.update(values)
         self._upload_note.set_text("Saved. Takes effect on the next capture.")
 
     # -- privacy ---------------------------------------------------------
@@ -615,7 +673,7 @@ class SettingsWindow:
         return True   # hold the switch until there is an answer
 
     def _set_stats(self, on):
-        self.cfg["usage_stats"] = on   # our copy is what the next save writes
+        self.cfg["usage_stats"] = on
         telemetry.set_enabled(on)
 
     def _ask_stats_off(self):

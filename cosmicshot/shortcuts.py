@@ -114,7 +114,7 @@ def migrate(cfg):
     if not changed:
         return False
     cfg["shortcuts"] = sc
-    config.save(cfg)
+    config.update({"shortcuts": sc})
     try:
         apply(sc)
     except Exception:

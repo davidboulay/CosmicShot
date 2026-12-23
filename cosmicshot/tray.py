@@ -306,8 +306,7 @@ def _prompt_update(info):
     cfg = _cfg.load()
     if cfg.get("update_prompted_version") == info["version"]:
         return  # already asked about this one; don't nag every hour
-    cfg["update_prompted_version"] = info["version"]
-    _cfg.save(cfg)
+    _cfg.update({"update_prompted_version": info["version"]})
 
     dlg = Gtk.MessageDialog(
         transient_for=None, modal=False, message_type=Gtk.MessageType.INFO,

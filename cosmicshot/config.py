@@ -50,6 +50,10 @@ DEFAULTS = {
     "default_width": 4,
     "default_font_size": 28,
     "default_font": "Sans",
+    # Default tool selected when the editor opens (e.g. "arrow", "pen", "select").
+    "default_tool": "arrow",
+    # Remember the last chosen color and stroke thickness across captures.
+    "remember_tool_style": False,
     # Palette shown in the toolbar.
     "palette": [
         "#ff3b30",  # red
@@ -125,6 +129,23 @@ SHORTCUT_ACTIONS = [
 ]
 
 
+# Editor tools shown in Settings' "Default tool" selector: (id, label).
+EDITOR_TOOLS = [
+    ("select", "Select"),
+    ("arrow", "Arrow"),
+    ("rect", "Rectangle"),
+    ("ellipse", "Ellipse"),
+    ("line", "Line"),
+    ("pen", "Pen"),
+    ("highlight", "Highlighter"),
+    ("text", "Text"),
+    ("counter", "Step number"),
+    ("blur", "Blur / pixelate"),
+    ("spotlight", "Spotlight / focus"),
+    ("crop", "Crop"),
+]
+
+
 # Upload hosts offered in Settings. (label, endpoint, field, extra form fields)
 UPLOAD_PRESETS = [
     ("catbox.moe (permanent)", "https://catbox.moe/user/api.php", "fileToUpload",
@@ -154,9 +175,26 @@ def load():
 def save(cfg):
     try:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        CONFIG_FILE.write_text(json.dumps(cfg, indent=2))
+        # Swap the file in whole: another CosmicShot process must never read a
+        # half-written one. realpath keeps a symlinked config a symlink.
+        target = Path(os.path.realpath(CONFIG_FILE))
+        tmp = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(cfg, indent=2))
+        if target.exists():
+            shutil.copymode(target, tmp)
+        os.replace(tmp, target)
     except Exception:
         pass
+
+
+def update(values):
+    """Merge `values` into the on-disk config. Prefer this over save(): the
+    tray, Settings and each editor are separate processes, and saving a whole
+    copy would undo what another one changed since it was loaded."""
+    cfg = load()
+    cfg.update(values)
+    save(cfg)
+    return cfg
 
 
 def hex_to_rgba(h, alpha=1.0):

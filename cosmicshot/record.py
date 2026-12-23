@@ -1402,9 +1402,7 @@ class RecordingSession:
         # Remember the folder for next time.
         try:
             from . import config
-            cfg = config.load()
-            cfg["video_save_dir"] = os.path.dirname(os.path.abspath(dest))
-            config.save(cfg)
+            config.update({"video_save_dir": os.path.dirname(os.path.abspath(dest))})
         except Exception:
             pass
         self._quit()
