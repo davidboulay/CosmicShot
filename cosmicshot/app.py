@@ -69,6 +69,7 @@ def _run_editor(pil_image, cfg, session=None, keep=True, auto_copy=False):
     # left the user stuck behind "a capture is already in progress".)
     if _capture_lock is not None:
         _capture_lock.release()
+    capture.cleanup()  # pil_image is in memory
     telemetry.count(_counter)
     if auto_copy:
         _maybe_auto_copy(pil_image, cfg)
@@ -221,6 +222,7 @@ def mode_record(cfg, target="region"):
     region = None
     if target == "region":
         region = _pick_rect("region")
+        capture.cleanup()
         if not region:
             return  # cancelled before recording
     save_dir = cfg.get("save_dir") or os.path.join(os.path.expanduser("~"), "Videos")

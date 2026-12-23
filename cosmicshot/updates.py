@@ -6,6 +6,7 @@ if newer — can download the package this system uses and install it with its
 package manager through pkexec (which prompts for the password).
 Network/JSON failures degrade silently.
 """
+import contextlib
 import json
 import os
 import re
@@ -117,7 +118,8 @@ def download(asset_url):
 
 
 def install(path):
-    """Install the downloaded package with pkexec (prompts for the password).
+    """Install the downloaded package with pkexec (prompts for the password),
+    then delete the file.
 
     Returns (ok, message). Runs in the foreground; call from a worker thread for
     the UI. The package manager pulls in dependencies; the absolute path makes
@@ -134,6 +136,9 @@ def install(path):
         return False, "pkexec (PolicyKit) is not available on this system."
     except Exception as e:
         return False, str(e)
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(path)
     if res.returncode == 0:
         return True, None
     # pkexec uses 126/127 when the password dialog is dismissed/denied.

@@ -14,6 +14,7 @@ fractional display scale the two differ — e.g. 150% on a 2560x1600 panel
 gives a 2560x1600 PNG but a ~1707x1067 logical desktop — so logical
 rectangles never go into the PNG directly: every crop goes through ImageMap.
 """
+import atexit
 import glob
 import json
 import os
@@ -42,6 +43,25 @@ class Monitor:
     @property
     def bounds(self):
         return (self.x, self.y, self.x + self.width, self.y + self.height)
+
+
+_temp_dirs = []
+
+
+def _temp_dir():
+    """A folder for one grab. cleanup() deletes them all."""
+    _temp_dirs.append(tempfile.mkdtemp(prefix="cosmicshot-"))
+    return _temp_dirs[-1]
+
+
+def cleanup():
+    """Delete the grabbed files: a discarded or canceled capture must not stay
+    behind in /tmp. Call it once the images are loaded; also runs at exit."""
+    while _temp_dirs:
+        shutil.rmtree(_temp_dirs.pop(), ignore_errors=True)
+
+
+atexit.register(cleanup)
 
 
 def is_plasma():
@@ -112,7 +132,7 @@ def _spectacle(flags, timeout=15):
     is open; without it the job is handed to that instance over D-Bus. So once
     the process exits the answer is final: a file, or no file. (Polling for a
     late file here used to hold the capture lock for 5 s after every Esc.)"""
-    tmp = tempfile.mkdtemp(prefix="cosmicshot-")
+    tmp = _temp_dir()
     out = os.path.join(tmp, "shot.png")
     try:
         subprocess.run(["spectacle", "-i", "-b", "-n", *flags, "-o", out],
@@ -121,7 +141,6 @@ def _spectacle(flags, timeout=15):
         pass
     if os.path.exists(out) and os.path.getsize(out) > 0:
         return out
-    shutil.rmtree(tmp, ignore_errors=True)
     return None
 
 
@@ -217,7 +236,7 @@ def full(timeout=15):
         if not path:
             raise RuntimeError("spectacle produced no file")
         return path
-    tmp = tempfile.mkdtemp(prefix="cosmicshot-")
+    tmp = _temp_dir()
     start = time.time()
     proc = subprocess.run(
         ["cosmic-screenshot", "--interactive=false", "--notify=false",
@@ -239,7 +258,7 @@ def full(timeout=15):
 
 def portal_interactive(timeout=120):
     """Use COSMIC's native interactive selection. Returns PNG path or None if cancelled."""
-    tmp = tempfile.mkdtemp(prefix="cosmicshot-")
+    tmp = _temp_dir()
     start = time.time()
     proc = subprocess.run(
         ["cosmic-screenshot", "--interactive=true", "--notify=false",

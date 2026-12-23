@@ -99,6 +99,11 @@ done
 %{_datadir}/icons/hicolor/*/apps/cosmicshot.png
 
 %changelog
+* Wed Dec 23 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.12.0-1
+- In-app updates install the package this system uses, with dnf on Fedora
+- Require gobject-introspection: CosmicShot didn't start on minimal installs
+- Captures no longer leave a copy behind in /tmp
+
 * Wed Dec 23 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.11.0-1
 - Settings > Capture & Editor: copy automatically on capture, notifications,
   default tool, and remembering the last color and thickness (by Abhishumat)
