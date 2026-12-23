@@ -1,0 +1,42 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: all
+Codename: stable
+Components: main
+Date: Wed, 23 Dec 2026 20:17:45 +0000
+Label: CosmicShot
+Origin: CosmicShot
+Suite: stable
+MD5Sum:
+ bb502c61c8f6e40fae1a0e8c32afcbfd              142 Release
+ c7f9ae0fd54bed65ae049662da170e18            34688 main/binary-all/Packages
+ 0f4a84fd492f98df0216d86b7f12df8b             5219 main/binary-all/Packages.gz
+SHA1:
+ 94368c7309235fb2b1cc823b0d41820e9ed259f2              142 Release
+ b8d887f2742cf902f11ef18aedca63806b82d51f            34688 main/binary-all/Packages
+ 14614c08f6ada4b867cf8d88d58b02a953f1ce98             5219 main/binary-all/Packages.gz
+SHA256:
+ 1d2805b51b22255c688732a37717904aa1c014de93151092a7e2495bc5d5eff9              142 Release
+ 2e64b4c93c9c8b5df727ed46ad7fdc69dc981d082146edbb0d0990d00c9e6a2f            34688 main/binary-all/Packages
+ e7c0f24184d8dea50157da9e04fbde93930b3f11ef25003fc3695b6704223b27             5219 main/binary-all/Packages.gz
+SHA512:
+ a1db7a8fa3069651a37dfed50636a6194d87a5133f6d7118c90a884f60e9bdcd1a8d6f0724d78d86a073bc42c85254396d140164b430eba6ee8d723102049e18              142 Release
+ 00c0ff2ee34917738c7e049d7b06343f50b66a64456ed651ac67db47cec5443d64e1bdc64639b71ba87d62a83cf8c310894336b221646ee3e42816a57f5e119e            34688 main/binary-all/Packages
+ 31e76dcb7e35537c766ca1a570ee8e35cdcd506c807f2d756eaf33108686ed2a6f95a75666a7a93e16a0d6ce64fe71d7d708781d71b80e37f35cf17e4ed3df97             5219 main/binary-all/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEEFIP5S2gvKzRxtcj3mKl+wr2F2ukFAmssLGkACgkQmKl+wr2F
+2un0qQ//TjfaMj6nDpDIrGFgwE/4k005QgjbIV3TCDZm4dLBsqIySE0lm2Bj8R6C
+JrFHhYwo7tX7EkCINjVG0auiHMHIdOhiWMmX8uuRCJH0OdnKvgtM3QG182GQzbMO
+55BoDGoKiE01DIMx08WKh7E/U9p+lm90zDuU+HkPxGNNvonQHWiMlkidkFbC1sBS
+Rj7AwoPAAB7vOhJ7bfs5siFT/3y4eJehYLz9YlbsMy6zdp5Z7l7PJnhjMPFFE0rv
+kZ5sdHBsop7eadwkZzXCI2RL40qAerAaGVK+aWZoRA4NkJuZjMf35nt8+N4LTz2T
+gIojm5Q9MMskH80LypkAHX3nriykPchrR1p/jF8rJaI5Ss2dMDWU6YQbcii82fEs
+Yfxz2Dy8I7CGCyg7VCeoRuP1QAcDd4Rpr4cn/wz4Zij49N1aI5zn4bAerKld6xuO
+AHbVYWk9Rfa7h4gyPCftl8dyQhDcJ/iCK6oHE3YRqTLv4KaeRKLNUA3YDxGY4NE4
+BBS+OHYSrUtryAIdmDwhBktW+42sri46rP8DOxfPGhsluxlxsbFuO7WUToHO0+/S
+t+bKpPP8RA2Yc6aDGKTA3IrKCri38RdGUizgsy22yG/k/He+YsVYnt3LVMJdydyN
+zPOmdQNe8Wvgpz8iySpPHF4QJJaZh5BhxyOH0nG8oZL0YmIIz/I=
+=MDRS
+-----END PGP SIGNATURE-----
