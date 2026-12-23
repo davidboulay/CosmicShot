@@ -6,15 +6,13 @@ Each menu action launches a normal capture in its own process, so the tray daemo
 stays simple and never nests GTK main loops.
 """
 import os
-import shutil
 import subprocess
-import sys
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk  # noqa: E402
+from gi.repository import GdkPixbuf, GLib, Gtk  # noqa: E402
 
-from . import config
+from . import config, history
 
 # Prefer Ayatana (current); fall back to legacy libappindicator if present.
 _AppIndicator = None
@@ -39,13 +37,6 @@ MENU = [
 ]
 
 
-def _base_cmd():
-    exe = shutil.which("cosmicshot")
-    if exe:
-        return [exe]
-    return [sys.executable, "-m", "cosmicshot"]
-
-
 # Small settle after the click before launching; the launched process then
 # actively dismisses the (panel-rendered) menu before grabbing — see
 # overlay.dismiss_popups / COSMICSHOT_FROM_TRAY in app.main.
@@ -55,7 +46,7 @@ _MENU_CLOSE_MS = 120
 def _launch(args):
     env = os.environ.copy()
     env["COSMICSHOT_FROM_TRAY"] = "1"          # capture dismisses the panel menu
-    subprocess.Popen(_base_cmd() + list(args), env=env)
+    subprocess.Popen(config.command() + list(args), env=env)
 
 
 def _on_activate(item, args):
@@ -82,6 +73,39 @@ def _menu_item(label, icon_name=None):
     return Gtk.MenuItem(label=label)
 
 
+def _recent_item():
+    """The "Recent Screenshots" submenu (COSMIC unfolds it in place): reopens a
+    capture with its annotations. None when the history is switched off."""
+    if not history.limit(config.load()):
+        return None
+    recent = history.entries()
+    item = _menu_item("Recent Screenshots", "document-open-recent-symbolic")
+    sub = Gtk.Menu()
+    item.set_submenu(sub)
+    if not recent:
+        none = Gtk.MenuItem(label="No screenshots yet")
+        none.set_sensitive(False)
+        sub.append(none)
+        return item
+    for e in recent:
+        busy = history.in_use(e.id)
+        row = Gtk.ImageMenuItem.new_with_label(e.label() + ("  (open)" if busy else ""))
+        row.set_sensitive(not busy)
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_size(e.thumb, 48, 48)
+            row.set_image(Gtk.Image.new_from_pixbuf(pb))
+            row.set_always_show_image(True)
+        except GLib.Error:
+            pass
+        row.connect("activate", lambda _w, i=e.id: history.open_editor(i))
+        sub.append(row)
+    sub.append(Gtk.SeparatorMenuItem())
+    previews = _menu_item("Show Previews…", "view-grid-symbolic")
+    previews.connect("activate", lambda *_: _launch(["history"]))
+    sub.append(previews)
+    return item
+
+
 def _build_menu():
     menu = Gtk.Menu()
     header = _menu_item(f"CosmicShot  ·  v{config.VERSION}", "applets-screenshooter-symbolic")
@@ -96,6 +120,10 @@ def _build_menu():
         item = _menu_item(label, icon)
         item.connect("activate", lambda w, a=args: _on_activate(w, a))
         menu.append(item)
+    recent = _recent_item()
+    if recent is not None:
+        menu.append(Gtk.SeparatorMenuItem())
+        menu.append(recent)
     menu.append(Gtk.SeparatorMenuItem())
     settings_item = _menu_item("Settings…", "preferences-system-symbolic")
     # Settings is a window, not a capture — launch it directly (no menu-dismiss
@@ -238,11 +266,17 @@ def run_tray(cfg=None):
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1,
                          lambda: (_apply_state(ind), True)[1])
     _apply_state(ind)  # in case a recording is already running
+    ind._history_monitor = history.watch(lambda: _apply_state(ind))
 
     # Auto-update: check shortly after launch, then hourly, and prompt the user
     # directly with a one-click Install dialog (no Settings trip needed).
     GLib.timeout_add_seconds(10, lambda: (_check_updates(), False)[1])
     GLib.timeout_add_seconds(3600, lambda: (_check_updates(), True)[1])
+
+    # Anonymous usage stats: sent at most once a day (Settings > Privacy).
+    from . import telemetry
+    GLib.timeout_add_seconds(60, lambda: (telemetry.report_async(), False)[1])
+    GLib.timeout_add_seconds(3600, lambda: (telemetry.report_async(), True)[1])
 
     Gtk.main()
 

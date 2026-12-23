@@ -193,12 +193,30 @@ def _write_desktop(action_id, label, command):
             f"Exec={command}\n"
             "Icon=cosmicshot\n"
             "NoDisplay=true\n"
+            # Else Plasma shows a spinning "launching" entry in the taskbar until
+            # a window opens: 5 s after every canceled capture.
+            "StartupNotify=false\n"
             f"{_MARKER}\n")
     if path.exists() and path.read_text() == text:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
     return True
+
+
+def refresh_launchers():
+    """Bring launchers written by an older version up to date. Shortcuts keep
+    working meanwhile; launchers made by hand are left alone."""
+    changed = False
+    for aid, label, command in config.SHORTCUT_ACTIONS:
+        path = _APPS / desktop_id(aid)
+        try:
+            if path.exists() and _MARKER in path.read_text():
+                changed |= _write_desktop(aid, label, command)
+        except OSError:
+            pass
+    if changed:
+        _refresh_menu_cache()
 
 
 def _refresh_menu_cache():

@@ -18,6 +18,14 @@ def pil_to_surface(im):
     return surface, buf
 
 
+def surface_to_pil(surface):
+    """Convert a cairo ARGB32 surface to a PIL image."""
+    surface.flush()
+    return Image.frombuffer("RGBA", (surface.get_width(), surface.get_height()),
+                            bytes(surface.get_data()), "raw", "BGRa",
+                            surface.get_stride(), 1)
+
+
 def make_pixelated(im, block=12):
     """Mosaic/pixelate the whole image (used as the blur tool's paint source)."""
     w, h = im.size

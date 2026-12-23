@@ -56,7 +56,9 @@ highest scale). Differences from COSMIC:
 - **Region / screen** capture works on the active screen (the one Spectacle
   would grab); a selection can't span two monitors.
 - **Window** capture takes the window under the cursor, like Spectacle's
-  *Window Under Cursor*, then opens the editor.
+  *Window Under Cursor*, then opens the editor. Pressed the wrong shortcut?
+  `Esc` frees CosmicShot at once, and a region or screen capture you asked for
+  in the meantime starts by itself.
 - The editor shows captures at 1:1 and only shrinks ones larger than the window.
 - **Shortcuts** recorded in Settings are registered with KDE's global shortcuts
   and work right away; they also appear in System Settings › Keyboard ›
@@ -125,6 +127,13 @@ path instead. Use the per-user `./install.sh` on Plasma.
     crop Ratio / Font size / Blur / Darkness — only the one that applies shows.
 - **Undo / redo** (full history, including crop, move, and resize).
 - **Close confirmation** — closing with unsaved edits asks Save / Discard / Cancel.
+- **Recent screenshots** — the last 10 captures stay available, even ones you
+  copied or discarded. Reopen one from the **panel menu** or the **clock button**
+  in the editor and go on editing: arrows, text and blurs are still separate
+  objects. Hover a preview to copy or delete it (with Undo); on the keyboard,
+  arrows and `Enter`, `Ctrl+C` and `Delete` do the same. Works the same on
+  COSMIC and KDE Plasma. Keep 5 to 50, or none, in
+  Settings.
 - **Cloud upload** — one click uploads and copies a shareable URL to your
   clipboard (default host: catbox.moe — free, no account, permanent). `Ctrl+U`.
 - **Copy to clipboard** or **Save PNG** — the toolbar buttons (or `Ctrl+S`).
@@ -208,6 +217,8 @@ cosmicshot record --target window   # record an app window
 cosmicshot record --target screen   # record a whole screen
 cosmicshot record --stop            # stop the recording in progress (bind a hotkey)
 cosmicshot open --file shot.png      # edit an existing image
+cosmicshot reopen                    # go on editing the last screenshot
+cosmicshot history                   # recent screenshots, with previews
 cosmicshot settings                  # version / updates / shortcuts
 cosmicshot tray                      # run the panel tray icon
 ```
@@ -215,7 +226,9 @@ cosmicshot tray                      # run the panel tray icon
 ### Tray icon (CleanShot-style menu)
 
 The installer starts the tray automatically at login. It adds an icon to the
-COSMIC panel with a capture/record menu, plus **Settings…**. While a full-screen
+panel with a capture/record menu, plus **Recent Screenshots** (unfolds to the
+last captures; **Show Previews…** opens them on a shelf over the desktop) and **Settings…**.
+While a full-screen
 recording is running the icon turns into a red ⏹ **Stop recording** button, and
 that is the only thing the menu offers — **Quit is hidden while recording**, since
 picking it by mistake used to kill the panel while the recording carried on in the
@@ -232,11 +245,16 @@ Open **Settings…** from the tray (or `cosmicshot settings`):
   **Update now** (downloads the latest `.deb` and installs it via `pkexec`).
   Tick **Automatically check for updates** to be notified when a new release
   lands.
+- **Recent screenshots** — how many to keep (off, 5, 10, 20 or 50), and a button
+  to delete them all. They are stored in `~/.local/state/cosmicshot/history`,
+  readable only by you. Turn this off if you capture sensitive content.
 - **Global keyboard shortcuts** — assign a key combination per capture action.
   On COSMIC these are written into COSMIC's custom-shortcuts config so they work
   system-wide (a re-login guarantees COSMIC picks them up); on KDE Plasma they
   are registered with KDE's global shortcuts and work immediately. Empty by
   default. A key that's already taken is reported right under the shortcut.
+
+- **Privacy** — a switch for the [anonymous usage stats](#anonymous-usage-stats).
 
 ### Editor keys
 
@@ -280,6 +298,7 @@ fails to parse is ignored (with a warning on stderr), which looks exactly like
   "save_dir": "~/Pictures/Screenshots",
   "ask_save_location": false,  // true: Save opens a Save-as dialog each time
   "filename_pattern": "CosmicShot_%Y-%m-%d_%H-%M-%S.png",
+  "history_size": 10,          // recent screenshots to keep; 0 keeps none
   "default_color": "#ff3b30",
   "default_width": 4,
   "palette": ["#ff3b30", "#ff9500", "...", "#ffffff"],
@@ -291,6 +310,7 @@ fails to parse is ignored (with a warning on stderr), which looks exactly like
   "crop_ratio": "Free",        // or "1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16"
   "auto_copy_on_capture": false,
   "copy_on_save": true,        // also copy when saving / pinning
+  "usage_stats": true,         // anonymous usage stats, see below
   "auto_update": false,        // check GitHub for updates on launch + periodically
   "video_save_dir": null,      // last folder used to save a recording
 
@@ -309,6 +329,27 @@ endpoint — e.g. uguu.se is `"upload_service": "https://uguu.se/upload.php",
 
 > **Uploads are public.** Anyone with the URL can view the image and nothing is
 > encrypted — use the blur/spotlight tools to redact before uploading.
+
+## Anonymous usage stats
+
+CosmicShot sends a small anonymous report once a day to Google Analytics, so I
+can see which desktops and features people use. It is **on by default** and you
+can turn it off at any time: **Settings → Privacy**, or `cosmicshot stats off`.
+Setting `COSMICSHOT_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` also turns it off.
+
+What a report contains:
+
+- a random install id made only for these stats;
+- app version, OS version, desktop and how CosmicShot was installed;
+- which features are on (recent screenshots, Upload button, update check, ask
+  where to save, copy on capture) and how many global shortcuts are set;
+- how many captures, recordings, copies, saves, uploads and reopened screenshots
+  there were since the last report.
+
+It never contains your screenshots or recordings, file names, window titles,
+upload links or anything you type. Run `cosmicshot stats show` to print the exact
+report. When you turn stats off, CosmicShot deletes the install id and the
+pending counts, so turning them on again later starts as a new install.
 
 ## How it works
 
@@ -330,6 +371,8 @@ cosmicshot/
   editor.py     annotation editor window (canvas, toolbar, undo/redo)
   tools.py      annotation primitives (arrow, rect, text, blur, …)
   imaging.py    PIL ↔ cairo, pixelate/blur source
+  history.py    recent screenshots: storage, reopening, clean-up
+  gallery.py    recent screenshots with previews (editor popover + window)
   export.py     render → clipboard / disk / png bytes
   pin.py        floating always-on-top pinned screenshot
   tray.py       panel tray icon + recording Stop + update checks
@@ -337,6 +380,7 @@ cosmicshot/
   updates.py    GitHub release check + .deb install via pkexec
   shortcuts.py  writes CosmicShot shortcuts into COSMIC's config
   kde.py        registers CosmicShot shortcuts with KDE Plasma (kglobalaccel)
+  telemetry.py  anonymous daily usage report (opt-out)
   config.py     settings
 ```
 

@@ -211,6 +211,43 @@ def _redo(cr):
     _undo(cr, mirror=True)
 
 
+def _recent(cr):
+    """Recent screenshots: a clock whose rim ends in a back arrow."""
+    cr.set_line_width(2.0)
+    cr.arc(12.6, 12, 7.4, math.radians(-150), math.radians(140))
+    cr.stroke()
+    cr.move_to(3.2, 6.6); cr.line_to(6.2, 8.6); cr.line_to(8.9, 6.1)
+    cr.move_to(12.6, 7.8); cr.line_to(12.6, 12.2); cr.line_to(15.6, 14)
+    cr.stroke()
+
+
+def _copy(cr):
+    cr.set_line_width(2.0)
+    _round_rect(cr, 9, 9, 11, 11, 2.6)
+    cr.stroke()
+    cr.move_to(5.6, 15); cr.curve_to(4.5, 15, 4, 14.3, 4, 13.4)
+    cr.line_to(4, 6.6); cr.curve_to(4, 5, 5, 4, 6.6, 4)
+    cr.line_to(13.4, 4); cr.curve_to(14.3, 4, 15, 4.5, 15, 5.6)
+    cr.stroke()
+
+
+def _trash(cr):
+    cr.set_line_width(2.0)
+    cr.move_to(4.2, 6.8); cr.line_to(19.8, 6.8)
+    cr.move_to(9, 6.6); cr.line_to(9.6, 4); cr.line_to(14.4, 4); cr.line_to(15, 6.6)
+    cr.move_to(6.2, 7); cr.line_to(7.1, 18.4)
+    cr.curve_to(7.2, 19.5, 7.9, 20.2, 9, 20.2); cr.line_to(15, 20.2)
+    cr.curve_to(16.1, 20.2, 16.8, 19.5, 16.9, 18.4); cr.line_to(17.8, 7)
+    cr.stroke()
+
+
+def _close(cr):
+    cr.set_line_width(2.6)
+    cr.move_to(5.5, 5.5); cr.line_to(18.5, 18.5)
+    cr.move_to(18.5, 5.5); cr.line_to(5.5, 18.5)
+    cr.stroke()
+
+
 def _zoom_in(cr):
     cr.set_line_width(2.0)
     cr.move_to(6, 12); cr.line_to(18, 12)
@@ -287,7 +324,8 @@ _ICONS = {
     "select": _select, "arrow": _arrow, "rect": _rect, "ellipse": _ellipse,
     "line": _line, "pen": _pen, "highlight": _highlight, "text": _text,
     "counter": _counter, "blur": _blur, "spotlight": _spotlight, "crop": _crop,
-    "undo": _undo, "redo": _redo, "zoom-in": _zoom_in, "zoom-out": _zoom_out,
+    "undo": _undo, "redo": _redo, "recent": _recent,
+    "copy": _copy, "trash": _trash, "close": _close, "zoom-in": _zoom_in, "zoom-out": _zoom_out,
     "fit": _fit, "chevron": _chevron, "stroke": _stroke, "drop": _drop,
     "moon": _moon,
     "align-left": lambda cr: _align(cr, "left"),

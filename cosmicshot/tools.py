@@ -14,7 +14,7 @@ Annotations also expose a small geometry protocol used by the editor's Select to
   endpoints()/set_endpoint(name, x, y)  -> for line/arrow style shapes
 """
 import math
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from typing import List, Tuple, Optional
 
 import cairo
@@ -556,3 +556,26 @@ class Counter(Annotation):
 
     def contains(self, px, py, tol):
         return math.hypot(px - self.x, py - self.y) <= self.radius + tol
+
+
+# ------------------------------------------------- saving / loading (history)
+_TYPES = {c.__name__: c for c in (Arrow, Line, Rect, Ellipse, Blur, Spotlight,
+                                  Pen, Highlight, Text, Counter)}
+
+
+def to_dict(ann):
+    """A JSON-safe dict for one annotation; from_dict() turns it back."""
+    return {"type": type(ann).__name__, **asdict(ann)}
+
+
+def from_dict(d):
+    """Rebuild an annotation, or None if this version doesn't know its type.
+    Unknown fields are ignored, missing ones take their defaults."""
+    cls = _TYPES.get(d.get("type"))
+    if cls is None:
+        return None
+    names = {f.name for f in fields(cls)}
+    kw = {k: v for k, v in d.items() if k in names}
+    if "points" in kw:
+        kw["points"] = [tuple(p) for p in kw["points"]]
+    return cls(**kw)

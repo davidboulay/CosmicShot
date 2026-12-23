@@ -7,7 +7,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GLib  # noqa: E402
 
-from . import config, updates, shortcuts, export
+from . import config, updates, shortcuts, export, history, telemetry
 
 
 def _capture_accel(parent):
@@ -143,8 +143,10 @@ class SettingsWindow:
         scroller.add(root)
         root.pack_start(self._version_section(), False, False, 0)
         root.pack_start(self._saving_section(), False, False, 0)
+        root.pack_start(self._history_section(), False, False, 0)
         root.pack_start(self._shortcuts_section(), False, False, 0)
         root.pack_start(self._upload_section(), False, False, 0)
+        root.pack_start(self._privacy_section(), False, False, 0)
 
     # -- version / updates ----------------------------------------------
     def _version_section(self):
@@ -450,6 +452,42 @@ class SettingsWindow:
         config.save(self.cfg)
         self._sync_save_note(saved=True)
 
+    # -- recent screenshots ----------------------------------------------
+    _HISTORY_SIZES = (0, 5, 10, 20, 50)
+
+    def _history_section(self):
+        cur = history.limit(self.cfg)
+        self._sizes = sorted({*self._HISTORY_SIZES, cur})  # keep a hand-set value
+        combo = Gtk.ComboBoxText()
+        for n in self._sizes:
+            combo.append_text(f"Last {n}" if n else "Off")
+        combo.set_active(self._sizes.index(cur))
+        combo.connect("changed", self._on_history_size)
+        clear = _button("Clear…")
+        clear.connect("clicked", lambda *_: self._on_history_clear())
+        self._history_note = _footer(
+            "Reopen them, annotations included, from the panel menu or the clock "
+            f"button in the editor. Stored in {history.DIR}, readable only by you.")
+        return _section("Recent Screenshots", _card([
+            _row("Keep recent screenshots", combo,
+                 "Every capture, even one you closed without saving."),
+            _row("Delete recent screenshots", clear),
+        ]), self._history_note)
+
+    def _on_history_size(self, combo):
+        n = self._sizes[combo.get_active()]
+        self.cfg["history_size"] = n
+        config.save(self.cfg)
+        history.prune(n)
+        self._history_note.set_text(
+            f"Saved. The last {n} screenshots are kept." if n
+            else "Saved. Nothing is kept, and the stored screenshots were deleted.")
+
+    def _on_history_clear(self):
+        from . import gallery
+        if gallery.confirm_clear(self.win):
+            self._history_note.set_text("The recent screenshots were deleted.")
+
     def _upload_section(self):
         """Cloud upload: on/off, host preset, or a custom endpoint (issue #4)."""
         self._upload_enabled = Gtk.Switch()
@@ -555,6 +593,59 @@ class SettingsWindow:
         self.cfg.update(upload_service=url, upload_field=field, upload_extra=extra)
         config.save(self.cfg)
         self._upload_note.set_text("Saved. Takes effect on the next capture.")
+
+    # -- privacy ---------------------------------------------------------
+    def _privacy_section(self):
+        self._stats = Gtk.Switch()
+        self._stats.set_active(bool(self.cfg.get("usage_stats")))
+        self._stats.connect("state-set", self._on_stats)
+        return _section("Privacy", _card([
+            _row("Share anonymous usage stats", self._stats,
+                 "Anonymous. It only shows me which features people use, so I "
+                 "can improve CosmicShot. Never your screenshots.")]))
+
+    def _on_stats(self, _switch, on):
+        """Turning off explains what the stats are first. The question opens from
+        idle: a modal dialog inside this handler freezes the window on KDE."""
+        if on:
+            if not self.cfg.get("usage_stats"):   # not just moved back by _ask
+                self._set_stats(True)
+            return False
+        GLib.idle_add(self._ask_stats_off)
+        return True   # hold the switch until there is an answer
+
+    def _set_stats(self, on):
+        self.cfg["usage_stats"] = on   # our copy is what the next save writes
+        telemetry.set_enabled(on)
+
+    def _ask_stats_off(self):
+        dlg = Gtk.MessageDialog(
+            transient_for=self.win, modal=True,
+            message_type=Gtk.MessageType.QUESTION, text=telemetry.OFF_TITLE)
+        dlg.format_secondary_text(telemetry.OFF_MESSAGE)
+        dlg.add_button(telemetry.OFF_FEEDBACK, Gtk.ResponseType.HELP)
+        dlg.add_button(telemetry.OFF_TURN_OFF, Gtk.ResponseType.REJECT)
+        keep = dlg.add_button(telemetry.OFF_KEEP, Gtk.ResponseType.CANCEL)
+        keep.get_style_context().add_class("suggested-action")
+        dlg.set_default_response(Gtk.ResponseType.CANCEL)
+
+        def answered(_dlg, resp):
+            dlg.destroy()
+            if resp in (Gtk.ResponseType.HELP, Gtk.ResponseType.REJECT):
+                self._stats.set_state(False)
+                self._set_stats(False)
+                if resp == Gtk.ResponseType.HELP:
+                    try:
+                        Gtk.show_uri_on_window(self.win, telemetry.FEEDBACK_URL,
+                                               Gdk.CURRENT_TIME)
+                    except GLib.Error:
+                        pass
+            else:
+                self._stats.set_active(True)
+
+        dlg.connect("response", answered)
+        dlg.show_all()
+        return False
 
     # -- lifecycle -------------------------------------------------------
     def run(self):

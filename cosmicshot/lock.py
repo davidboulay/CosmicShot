@@ -14,6 +14,7 @@ _RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 _ACTIVE_PID = os.path.join(_RUNTIME, "cosmicshot-capture.pid")
 _TRAY_PID = os.path.join(_RUNTIME, "cosmicshot-tray.pid")
 _RECORDING = os.path.join(_RUNTIME, "cosmicshot-recording.pid")
+_PICKING = os.path.join(_RUNTIME, "cosmicshot-picking")
 
 
 def _alive(pid) -> bool:
@@ -65,6 +66,41 @@ def recording_pid():
 def clear_recording_pid() -> None:
     try:
         os.unlink(_RECORDING)
+    except OSError:
+        pass
+
+
+# -- window pick in progress (Plasma) -----------------------------------------
+# KWin's window picker swallows every key and click until it is answered, so it
+# can't be closed from here. The capture that owns it leaves this marker
+# ("<pid> <mode>"); a second capture then waits for the pick to be canceled
+# instead of being refused (see app._wait_for_pick).
+def write_picking(mode) -> None:
+    try:
+        with open(_PICKING, "w") as fh:
+            fh.write(f"{os.getpid()} {mode}")
+    except OSError:
+        pass
+
+
+def read_picking():
+    """The raw marker, or None. It outlives a canceled pick on purpose."""
+    try:
+        with open(_PICKING) as fh:
+            return fh.read().strip() or None
+    except OSError:
+        return None
+
+
+def picking_mode():
+    """The mode of the pick on screen right now, or None."""
+    pid, _, mode = (read_picking() or "").partition(" ")
+    return mode if pid.isdigit() and _alive(int(pid)) else None
+
+
+def clear_picking() -> None:
+    try:
+        os.unlink(_PICKING)
     except OSError:
         pass
 

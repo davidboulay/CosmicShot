@@ -97,6 +97,15 @@ done
 %{_datadir}/icons/hicolor/*/apps/cosmicshot.png
 
 %changelog
+* Wed Dec 23 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.10.0-1
+- Recent screenshots: reopen the last captures, annotations included, from the
+  panel menu or the editor; Settings sets how many are kept (10 by default)
+- KDE Plasma: canceling a window capture frees CosmicShot at once (was 5 s), and
+  a capture requested meanwhile starts by itself
+- KDE Plasma: no more spinning CosmicShot entry in the taskbar for 5 s after a
+  canceled capture; existing shortcuts are updated when the tray starts
+- Anonymous usage stats, on by default; Settings > Privacy turns them off
+
 * Fri Nov 13 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.9.2-1
 - Settings > Saving: option to choose the file name and location on every Save
 - Settings > Saving: pick the screenshot folder without editing config.json
