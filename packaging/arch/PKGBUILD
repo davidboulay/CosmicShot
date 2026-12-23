@@ -1,0 +1,74 @@
+# Maintainer: David Boulay <89959743+davidboulay@users.noreply.github.com>
+# Mirrors the .deb layout from build-deb.sh. Built by build-arch.sh, which fills in
+# pkgver from cosmicshot/config.py and stages the source tarball next to it.
+pkgname=cosmicshot
+pkgver=0
+pkgrel=1
+pkgdesc="CleanShot-style screenshot, screen recording and annotation for COSMIC and KDE Plasma (Wayland)"
+arch=('any')
+url="https://github.com/davidboulay/CosmicShot"
+license=('MIT')
+depends=(
+  'python'
+  'python-gobject'
+  'python-cairo'
+  'gtk3'
+  'gtk-layer-shell'
+  'python-pillow'
+  'python-requests'
+  'wl-clipboard'
+)
+optdepends=(
+  'cosmic-screenshot: capture on COSMIC'
+  'spectacle: capture on KDE Plasma'
+  'libayatana-appindicator: panel tray icon'
+  'gst-python: screen recording'
+  'gst-plugin-pipewire: screen recording'
+  'gst-plugins-good: screen recording'
+  'gst-plugin-va: hardware H.264 encoding for recordings'
+  'gst-plugins-bad: software H.264 encoding for recordings'
+  'gst-libav: recording with audio'
+  'gcc: precise per-window capture on COSMIC'
+  'wayland: precise per-window capture on COSMIC'
+)
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cd "$pkgname-$pkgver"
+
+  install -d "$pkgdir/usr/share/cosmicshot"
+  cp -r cosmicshot "$pkgdir/usr/share/cosmicshot/cosmicshot"
+  find "$pkgdir/usr/share/cosmicshot" -name '__pycache__' -prune -exec rm -rf {} +
+
+  # /usr/bin/python3 on purpose: the dependencies are distro packages (issue #2).
+  install -d "$pkgdir/usr/bin"
+  cat > "$pkgdir/usr/bin/cosmicshot" <<'EOF'
+#!/usr/bin/env bash
+export PYTHONPATH="/usr/share/cosmicshot${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m cosmicshot "$@"
+EOF
+  chmod 755 "$pkgdir/usr/bin/cosmicshot"
+
+  install -Dm644 data/cosmicshot.desktop "$pkgdir/usr/share/applications/cosmicshot.desktop"
+  install -d "$pkgdir/etc/xdg/autostart"
+  cat > "$pkgdir/etc/xdg/autostart/cosmicshot-tray.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=CosmicShot Tray
+Comment=CosmicShot panel icon with a capture menu
+Exec=cosmicshot tray
+Icon=cosmicshot
+Terminal=false
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+EOF
+
+  for sz in 16 24 32 48 64 128 256 512; do
+    install -d "$pkgdir/usr/share/icons/hicolor/${sz}x${sz}/apps"
+    python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGBA").resize((int(sys.argv[3]),)*2, Image.LANCZOS).save(sys.argv[2])' \
+      data/cosmicshot.png "$pkgdir/usr/share/icons/hicolor/${sz}x${sz}/apps/cosmicshot.png" "$sz"
+  done
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

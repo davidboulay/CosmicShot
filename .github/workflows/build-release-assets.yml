@@ -1,7 +1,7 @@
-name: Build RPM release asset
+name: Build RPM and Arch release assets
 
-# Builds the Fedora/RPM package for a published release and attaches it next
-# to the .deb (which is built locally by build-deb.sh and uploaded with the
+# Builds the Fedora/RPM and Arch packages for a published release and attaches
+# them next to the .deb (which is built locally by build-deb.sh and uploaded with the
 # release; the APT repo workflow then picks the .deb up).
 on:
   release:
@@ -38,3 +38,35 @@ jobs:
         with:
           name: cosmicshot-rpm
           path: dist/*.rpm
+
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed python-pillow
+
+      - name: Build the Arch package
+        run: |
+          # makepkg refuses to run as root
+          useradd -m builder
+          chown -R builder: .
+          runuser -u builder -- ./build-arch.sh
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.pkg.tar.zst
+
+      - name: Keep the package as a workflow artifact (manual runs)
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cosmicshot-arch
+          path: dist/*.pkg.tar.zst

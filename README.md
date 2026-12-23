@@ -172,12 +172,26 @@ sudo dnf install -y dist/cosmicshot-*.noarch.rpm
 ```
 </details>
 
+### Arch Linux, CachyOS and other Arch-based distributions
+
+Download the latest `cosmicshot-*-any.pkg.tar.zst` from the
+[**Releases page**](https://github.com/davidboulay/CosmicShot/releases/latest), then install it:
+
+```bash
+sudo pacman -U ./cosmicshot-*-any.pkg.tar.zst
+```
+
+`pacman` lists the optional packages for the tray icon and screen recording.
+Prefer to build it yourself? Run `./build-arch.sh` (needs `base-devel` and
+`python-pillow`), then install the package from `dist/` the same way.
+
 ### Single `.deb` download
 
 Download the latest `cosmicshot_*.deb` from the
 [**Releases page**](https://github.com/davidboulay/CosmicShot/releases/latest), then
 `sudo apt install ./cosmicshot_*.deb`. You won't get automatic `apt upgrade`s this
-way, but the in-app updater (Settings → Check for updates) still works.
+way, but the in-app updater (Settings → Check for Updates) still works. It also
+works with the Fedora and Arch packages.
 
 Either way you get the `cosmicshot` command, a desktop entry, icons, and a login
 autostart for the panel tray icon. Remove it with `sudo apt remove cosmicshot`.

@@ -10,7 +10,7 @@ import subprocess
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import GdkPixbuf, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 from . import config, history
 
@@ -294,7 +294,8 @@ def _check_updates():
             info = updates.available()
         except Exception:
             return
-        if info:
+        # A package still being built for this release: ask at a later check.
+        if info and (info["asset_url"] or not info["supported"]):
             GLib.idle_add(lambda: (_prompt_update(info), False)[1])
 
     threading.Thread(target=work, daemon=True).start()
@@ -313,9 +314,12 @@ def _prompt_update(info):
         text=f"CosmicShot {info['version']} is available")
     dlg.format_secondary_text(
         f"You're on {config.VERSION}. Install the update now? "
-        "You'll be asked for your password, then the app restarts.")
+        "You'll be asked for your password, then the app restarts."
+        if info["supported"] else
+        f"You're on {config.VERSION}. Get the update from the download page.")
     dlg.add_button("Later", Gtk.ResponseType.CANCEL)
-    inst = dlg.add_button("Install now", Gtk.ResponseType.ACCEPT)
+    inst = dlg.add_button("Install now" if info["supported"] else "Open download page",
+                          Gtk.ResponseType.ACCEPT)
     inst.get_style_context().add_class("suggested-action")
     dlg.set_default_response(Gtk.ResponseType.ACCEPT)
     dlg.set_keep_above(True)
@@ -325,8 +329,12 @@ def _prompt_update(info):
 
 def _on_prompt_response(dlg, resp, info):
     dlg.destroy()
-    if resp == Gtk.ResponseType.ACCEPT:
+    if resp != Gtk.ResponseType.ACCEPT:
+        return
+    if info["supported"]:
         _install_update(info)
+    else:
+        Gtk.show_uri_on_window(None, info["url"], Gdk.CURRENT_TIME)
 
 
 def _install_update(info):
@@ -334,12 +342,12 @@ def _install_update(info):
     from . import updates, export
 
     def work():
-        path = updates.download_deb(info.get("deb_url"))
+        path = updates.download(info["asset_url"])
         if not path:
             GLib.idle_add(lambda: (export.notify(
                 "CosmicShot", "Couldn't download the update."), False)[1])
             return
-        ok, msg = updates.install_deb(path)   # pkexec password prompt
+        ok, msg = updates.install(path)   # pkexec password prompt
         if ok:
             GLib.idle_add(lambda: (updates.relaunch(), False)[1])  # re-exec new tray
         else:

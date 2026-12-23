@@ -18,6 +18,8 @@ BuildRequires:  python3-pillow
 Requires:       python3
 Requires:       python3-gobject
 Requires:       python3-cairo
+# cairo's typelib; nothing else here pulls it in
+Requires:       gobject-introspection
 Requires:       gtk3
 Requires:       gtk-layer-shell
 Requires:       python3-pillow

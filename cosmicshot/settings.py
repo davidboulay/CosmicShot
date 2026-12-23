@@ -222,6 +222,8 @@ class SettingsWindow:
             self._latest = info
             self._status.set_markup(
                 f"<b>Version {GLib.markup_escape_text(info['version'])} is available.</b>")
+            self._update_btn.set_label(
+                "Update Now" if info["supported"] else "Open Download Page")
             self._update_btn.show()
         else:
             self._status.set_text("CosmicShot is up to date.")
@@ -229,18 +231,22 @@ class SettingsWindow:
         return False
 
     def _do_update(self):
-        if not self._latest or not self._latest.get("deb_url"):
-            self._status.set_text("No installable package found for the release.")
+        if self._latest and not self._latest["supported"]:
+            Gtk.show_uri_on_window(self.win, self._latest["url"], Gdk.CURRENT_TIME)
+            return
+        if not self._latest or not self._latest.get("asset_url"):
+            self._status.set_text("The package for this system isn't out yet. "
+                                  "Please try again later.")
             return
         self._status.set_text("Downloading update…")
         self._update_btn.set_sensitive(False)
 
         def work():
-            path = updates.download_deb(self._latest["deb_url"])
+            path = updates.download(self._latest["asset_url"])
             GLib.idle_add(lambda: self._status.set_text(
                 "Installing (enter your password)…") or False)
             if path:
-                ok, msg = updates.install_deb(path)
+                ok, msg = updates.install(path)
             else:
                 ok, msg = False, "Could not download the update."
             GLib.idle_add(self._update_done, ok, msg)
