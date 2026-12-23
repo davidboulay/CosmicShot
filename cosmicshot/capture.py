@@ -105,24 +105,30 @@ def _plasma_active_monitor():
 
 
 def _spectacle(flags, timeout=15):
-    """Run Spectacle in background mode; return the saved PNG path or None."""
+    """Run Spectacle in background mode; return the saved PNG path, or None if
+    nothing was captured (the user canceled, or it failed).
+
+    ``-i`` runs the grab in the process we start even while a Spectacle window
+    is open; without it the job is handed to that instance over D-Bus. So once
+    the process exits the answer is final: a file, or no file. (Polling for a
+    late file here used to hold the capture lock for 5 s after every Esc.)"""
     tmp = tempfile.mkdtemp(prefix="cosmicshot-")
     out = os.path.join(tmp, "shot.png")
-    subprocess.run(["spectacle", "-b", "-n", *flags, "-o", out],
-                   capture_output=True, text=True, timeout=timeout)
-    # Spectacle may hand the job to an already-running instance and return
-    # before the file lands; wait briefly for it.
-    for _ in range(50):
-        if os.path.exists(out) and os.path.getsize(out) > 0:
-            time.sleep(0.05)
-            return out
-        time.sleep(0.1)
+    try:
+        subprocess.run(["spectacle", "-i", "-b", "-n", *flags, "-o", out],
+                       capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        pass
+    if os.path.exists(out) and os.path.getsize(out) > 0:
+        return out
+    shutil.rmtree(tmp, ignore_errors=True)
     return None
 
 
-def window_under_cursor():
-    """Plasma: the window under the pointer, at native resolution."""
-    return _spectacle(["-u"])
+def window_under_cursor(timeout=120):
+    """Plasma: click a window (KWin's own picker), captured at native
+    resolution. None if canceled. The timeout covers the user's choosing."""
+    return _spectacle(["-u"], timeout)
 
 
 def list_monitors():

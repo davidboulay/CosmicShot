@@ -7,9 +7,9 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GLib  # noqa: E402
 import cairo  # noqa: E402
 
-from . import config, export, tools, icons
+from . import config, export, history, icons, telemetry, tools
 from . import theme as theme_mod
-from .imaging import pil_to_surface, make_pixelated
+from .imaging import make_pixelated, pil_to_surface, surface_to_pil
 
 TOOLS = [
     ("select",    "Select / move / resize (V)", "✋"),
@@ -154,8 +154,11 @@ class _ColorWell(Gtk.Button):
 
 
 class Editor(Gtk.Window):
-    def __init__(self, pil_image, cfg=None):
+    def __init__(self, pil_image, cfg=None, edits=None, entry_id=None):
+        """`edits` restores a reopened screenshot (see edits()); `entry_id` is
+        its place in the history, if it has one."""
         super().__init__(title="CosmicShot")
+        self.entry_id = entry_id
         self.cfg = cfg or config.load()
         self.base_image = pil_image  # PIL image, replaced on crop
         self.annotations = []
@@ -170,6 +173,8 @@ class Editor(Gtk.Window):
         self.text_font = self.cfg.get("default_font", "Sans")
         self.blur_block = int(self.cfg.get("pixelate_block", 12))
         self.spotlight_darkness = float(self.cfg.get("spotlight_darkness", 0.6))
+        if edits:
+            self._load_edits(edits)
 
         self._dark = theme_mod.is_dark()
         self._pal = theme_mod.palette(self._dark)
@@ -349,6 +354,8 @@ class Editor(Gtk.Window):
         self.redo_b = self._icon_button("redo", "Redo (Ctrl+Shift+Z)", lambda *_: self.redo())
         hist.pack_start(self.undo_b, False, False, 0)
         hist.pack_start(self.redo_b, False, False, 0)
+        if history.limit(self.cfg):
+            hist.pack_start(self._recent_button(), False, False, 0)
         header.pack_start(hist)
 
         copy_b = Gtk.Button(label="Copy")
@@ -1274,6 +1281,40 @@ class Editor(Gtk.Window):
             return
         self.undo_stack.append(self._snapshot())
         self._restore(self.redo_stack.pop())
+
+    # ---------------------------------------------------------------- history
+    def edits(self):
+        """Everything needed to go on editing later, as JSON-safe data."""
+        return {"annotations": [tools.to_dict(a) for a in self.annotations
+                                if not self._is_degenerate(a)],
+                "counter": self.counter_value,
+                "blur_block": self.blur_block}
+
+    def _load_edits(self, edits):
+        anns = (tools.from_dict(d) for d in edits.get("annotations", []))
+        self.annotations = [a for a in anns if a is not None]
+        self.counter_value = int(edits.get("counter", 1))
+        self.blur_block = int(edits.get("blur_block", self.blur_block))
+        for a in self.annotations:
+            if isinstance(a, tools.Spotlight):
+                self.spotlight_darkness = a.darkness
+
+    def flattened(self):
+        """The image with its annotations drawn in, as a PIL image."""
+        return surface_to_pil(export.render(self.base_surface, self.blur_surface,
+                                            self.annotations))
+
+    def _recent_button(self):
+        """Header button listing the recent screenshots with previews."""
+        from . import gallery
+        btn = self._icon_button("recent", "Recent screenshots", self._show_recent)
+        self._recent_pop = gallery.popover(btn, self.entry_id)
+        return btn
+
+    def _show_recent(self, *_):
+        self.commit_text()
+        self._recent_pop.refresh()
+        self._recent_pop.popup()
 
     # ----------------------------------------------------------- canvas input
     def on_canvas_press(self, _w, ev):
@@ -2274,7 +2315,9 @@ class Editor(Gtk.Window):
         dlg = Gtk.MessageDialog(
             transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
             text="Discard this screenshot?")
-        dlg.format_secondary_text("You have unsaved edits. Save them, or discard?")
+        dlg.format_secondary_text(
+            "You have unsaved edits. Save them, or discard?"
+            + ("\nIt also stays in Recent Screenshots for now." if self.entry_id else ""))
         dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
         dlg.add_button("Discard", Gtk.ResponseType.REJECT)
         save_btn = dlg.add_button("Save", Gtk.ResponseType.ACCEPT)
@@ -2302,8 +2345,10 @@ class Editor(Gtk.Window):
         # success toast is opt-in (notify_on_action).
         if not ok:
             export.notify("Copy failed")
-        elif self.cfg.get("notify_on_action"):
-            export.notify("Copied to clipboard")
+        else:
+            telemetry.count("copies")
+            if self.cfg.get("notify_on_action"):
+                export.notify("Copied to clipboard")
         self._closing = True
         self.destroy()
 
@@ -2345,6 +2390,7 @@ class Editor(Gtk.Window):
                 return  # cancelled — keep the editor open
         surface = self._render()
         path = export.save_to_disk(surface, self.cfg, path)
+        telemetry.count("saves")
         if self.cfg.get("copy_on_save"):
             export.copy_to_clipboard(surface)
         if self.cfg.get("notify_on_action"):
@@ -2372,6 +2418,7 @@ class Editor(Gtk.Window):
         self.upload_b.set_sensitive(True)
         self.upload_b.set_label("Upload")
         if url:
+            telemetry.count("uploads")
             export.copy_text_to_clipboard(url)
             export.notify("Uploaded — link copied to clipboard", url)
         else:

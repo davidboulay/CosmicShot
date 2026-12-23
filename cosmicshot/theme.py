@@ -276,7 +276,7 @@ checkbutton.cs-check check:checked {{
 .cs-pop {{ padding: 10px; }}
 popover.cs-popover {{
   background-color: {p['card']}; border: 1px solid {p['float_border']};
-  border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,{p['shadow']});
+  border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.26);
 }}
 .cs-pop button.cs-row {{
   background-image: none; background-color: transparent; border: none; box-shadow: none;
@@ -285,6 +285,81 @@ popover.cs-popover {{
 .cs-pop button.cs-row:hover {{ background-color: {p['tool_hover']}; }}
 .cs-pop button.cs-row:checked {{ background-color: {acc}; }}
 .cs-pop button.cs-row:checked label {{ color: #ffffff; }}
+
+/* ---------- recent screenshots (shelf + popover) ---------- */
+button.cs-shot {{
+  background-image: none; background-color: transparent; border: none; box-shadow: none;
+  outline: none; border-radius: 14px; padding: 6px; color: {p['tool_fg']};
+}}
+.cs-shot-heading {{ font-weight: 700; font-size: 1.08em; margin: 2px 14px 2px 15px; }}
+.cs-shot-time {{ font-weight: 600; color: {p['tool_fg']}; }}
+.cs-shot-size {{ color: {p['secondary']}; font-size: 0.92em; }}
+.cs-shot-time, .cs-shot-size {{ font-feature-settings: "tnum"; margin: 0 3px; }}
+.cs-pop .cs-shot-size {{ color: {p['secondary']}; }}
+label.cs-shot-badge {{
+  background-color: rgba(20,20,24,0.72); color: #ffffff;
+  border-radius: 999px; padding: 2px 10px; font-size: 0.88em; font-weight: 600;
+}}
+button.cs-shot-action {{
+  background-image: none; background-color: rgba(20,20,24,0.72); border: none;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.35); border-radius: 999px;
+  min-width: 30px; min-height: 30px; padding: 0;
+  transition: background-color 120ms ease-out;
+}}
+button.cs-shot-action:hover {{ background-color: rgba(64,64,72,0.94); }}
+button.cs-shot-action:active {{ background-color: rgba(100,100,110,0.96); }}
+button.cs-shot-action image {{ transition: -gtk-icon-transform 90ms ease-out; }}
+button.cs-shot-action:active image {{ -gtk-icon-transform: scale(0.86); }}
+.cs-undo {{
+  background-color: {p['float']}; border: 1px solid {p['float_border']};
+  border-radius: 999px; padding: 4px 6px 4px 16px; margin: 14px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.28);
+}}
+.cs-undo label {{ color: {p['label']}; }}
+button.cs-link {{
+  background-image: none; background-color: transparent; border: none; box-shadow: none;
+  padding: 2px 10px; min-height: 24px; border-radius: 999px; font-weight: 600;
+}}
+button.cs-link label {{ color: {acc_hover}; }}
+button.cs-link:hover {{ background-color: {p['tool_hover']}; }}
+scrolledwindow.cs-shots overshoot, scrolledwindow.cs-shots undershoot {{
+  background-image: none; background-color: transparent;
+}}
+.cs-shots scrollbar {{ background: none; border: none; box-shadow: none; }}
+.cs-shots scrollbar trough {{ background: none; border: none; box-shadow: none; }}
+.cs-shots scrollbar slider {{
+  background-image: none; background-color: {p['secondary']}; border: none; box-shadow: none;
+  border-radius: 999px; min-width: 5px; min-height: 36px; margin: 1px;
+}}
+/* more above or below: fade out instead of cutting the tiles off */
+.cs-shelf undershoot.top {{ background-image: linear-gradient(to bottom, {p['window']}, alpha({p['window']}, 0)); }}
+.cs-shelf undershoot.bottom {{ background-image: linear-gradient(to top, {p['window']}, alpha({p['window']}, 0)); }}
+.cs-pop undershoot.top {{ background-image: linear-gradient(to bottom, {p['card']}, alpha({p['card']}, 0)); }}
+.cs-pop undershoot.bottom {{ background-image: linear-gradient(to top, {p['card']}, alpha({p['card']}, 0)); }}
+window.cs-scrim {{ background-color: transparent; }}
+.cs-shelf {{ padding: 16px 6px 14px 6px; color: {p['tool_fg']}; }}
+.cs-shelf.floating {{
+  background-color: {p['window']}; border: 1px solid {p['float_border']};
+  border-radius: 22px; margin: 40px;
+  box-shadow: 0 18px 60px rgba(0,0,0,{p['shadow']}), 0 2px 8px rgba(0,0,0,0.18);
+}}
+.cs-shelf-head {{ margin: 0 14px 0 17px; }}
+.cs-shelf-title {{ font-size: 1.3em; font-weight: 700; letter-spacing: -0.01em; }}
+button.cs-round {{
+  background-image: none; background-color: {p['field']}; border: none; box-shadow: none;
+  border-radius: 999px; min-width: 32px; min-height: 32px; padding: 0;
+  transition: background-color 120ms ease-out;
+}}
+button.cs-round:hover {{ background-color: {p['tool_hover']}; }}
+button.cs-round:active {{ background-color: {p['tool_press']}; }}
+button.cs-danger {{
+  background-image: none; background-color: {err}; border: none; box-shadow: none;
+  border-radius: 8px; min-height: 28px; padding: 2px 14px; font-weight: 600;
+}}
+button.cs-danger label {{ color: #ffffff; }}
+button.cs-danger:hover {{ background-color: {_mix(err, 0.12)}; }}
+button.cs-danger:active {{ background-color: {_mix(err, -0.12)}; }}
+
 .cs-caption {{ color: {p['secondary']}; font-size: 0.85em; font-weight: 600; }}
 .cs-toolbar spinbutton, .cs-pop spinbutton {{
   border-radius: 8px; min-height: 28px; background-color: {p['field']};

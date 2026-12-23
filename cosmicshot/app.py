@@ -10,7 +10,7 @@ import sys
 
 from PIL import Image
 
-from . import config, capture, export
+from . import config, capture, export, telemetry
 
 
 def _set_branding():
@@ -38,8 +38,16 @@ def _set_branding():
 # The capture lock of this process (see main). It guards the capture step only.
 _capture_lock = None
 
+# Usage counter for the editor this process opens, by CLI mode.
+_COUNTERS = {"region": "captures_region", "full": "captures_screen",
+             "screen": "captures_screen", "window": "captures_window",
+             "scroll": "captures_scroll", "reopen": "reopens"}
+_counter = None
 
-def _run_editor(pil_image, cfg):
+
+def _run_editor(pil_image, cfg, session=None, keep=True):
+    """Edit an image. New captures go into the history (keep=False: they don't);
+    `session` is the history entry when reopening one."""
     # The capture is done: release the lock before the editor opens, so the
     # next screenshot can start even while this editor is open — or minimized
     # and out of sight. (Raising a minimized window from another process isn't
@@ -48,8 +56,16 @@ def _run_editor(pil_image, cfg):
     # left the user stuck behind "a capture is already in progress".)
     if _capture_lock is not None:
         _capture_lock.release()
+    telemetry.count(_counter)
+    from . import history
     from .editor import Editor
-    Editor(pil_image, cfg).run()
+    if session is None and keep:
+        session = history.start(pil_image, cfg)
+    editor = Editor(pil_image, cfg, edits=session.edits if session else None,
+                    entry_id=session.id if session else None)
+    editor.run()
+    if session is not None:
+        session.finish(editor)
 
 
 def _grab_while_importing():
@@ -111,8 +127,11 @@ def mode_window(cfg):
     if capture.is_plasma():
         # Same as Spectacle's "window under cursor": no portal dialog,
         # native resolution.
+        from . import lock
+        lock.write_picking("window")
         shot_path = capture.window_under_cursor()
         if shot_path:
+            lock.clear_picking()  # a window was taken: drop any waiting capture
             _run_editor(Image.open(shot_path).convert("RGBA"), cfg)
         return
     from . import windows
@@ -203,6 +222,7 @@ def mode_record(cfg, target="region"):
     sess = RecordingSession(target, save_dir, region=region, monitors=monitors)
     saved = sess.run()
     if saved and os.path.exists(saved):
+        telemetry.count("recordings")
         export.notify("Recording saved", sess.error or saved, saved)
     elif sess.error:
         export.notify("CosmicShot — recording failed", sess.error)
@@ -210,11 +230,52 @@ def mode_record(cfg, target="region"):
 
 def mode_open(cfg, path):
     img = Image.open(path).convert("RGBA")
-    _run_editor(img, cfg)
+    _run_editor(img, cfg, keep=False)
+
+
+def mode_reopen(cfg, entry_id=None):
+    """Go on editing a recent screenshot (default: the last one)."""
+    from . import history
+    try:
+        session = history.reopen(entry_id)
+    except BlockingIOError:
+        export.notify("CosmicShot", "That screenshot is already open in an editor.")
+        return
+    except LookupError:
+        export.notify("CosmicShot", "That screenshot is no longer in the history.")
+        return
+    _run_editor(session.image, cfg, session)
+
+
+def _wait_for_pick(capture_lock, mode):
+    """The capture lock is taken. If that's KWin's window picker (pressed 6
+    instead of 5), wait for it: once the user cancels it this capture starts by
+    itself. Returns True when we hold the lock and should go ahead."""
+    import time
+    from . import lock
+    holder = lock.picking_mode()
+    if holder is None:
+        export.notify("CosmicShot", "A capture is already in progress.")
+        return False
+    if holder == mode:
+        return False  # the same picker is already on screen
+    marker = lock.read_picking()
+    while True:
+        got = capture_lock.acquire()
+        if lock.read_picking() != marker:
+            # A window was picked, or another waiting capture went first.
+            if got:
+                capture_lock.release()
+            return False
+        if got:
+            return True
+        time.sleep(0.02)
 
 
 def main(argv=None):
     argv = argv if argv is not None else sys.argv[1:]
+    if argv[:1] == ["stats"]:
+        return telemetry.cli(argv[1:])
     from . import __version__
     p = argparse.ArgumentParser(
         prog="cosmicshot",
@@ -222,13 +283,17 @@ def main(argv=None):
     p.add_argument("--version", action="version", version=f"CosmicShot {__version__}")
     p.add_argument("mode", nargs="?", default="region",
                    choices=["region", "full", "screen", "window", "scroll",
-                            "record", "open", "tray", "settings"],
+                            "record", "open", "reopen", "history", "tray",
+                            "settings", "stats"],
                    help="region (default): drag-select then edit; "
                         "screen/full: pick a whole screen; window: pick an app "
                         "window; scroll: scrolling screenshot (--target); "
                         "record: record video (--target); "
                         "open: edit an existing image (give --file); "
-                        "tray: run the panel tray icon.")
+                        "reopen: go on editing the last screenshot (or --id); "
+                        "history: show the recent screenshots; "
+                        "tray: run the panel tray icon; "
+                        "stats [show|on|off]: anonymous usage stats.")
     p.add_argument("--target", default="region",
                    choices=["region", "screen", "window"],
                    help="what to capture in 'scroll'/'record' mode (default: region)")
@@ -236,10 +301,13 @@ def main(argv=None):
                    help="stop the recording in progress (e.g. bind a hotkey to "
                         "'cosmicshot record --stop' to stop a full-screen recording)")
     p.add_argument("--file", help="image path for 'open' mode")
+    p.add_argument("--id", help="which recent screenshot to 'reopen'")
     args = p.parse_args(argv)
 
     _set_branding()
     cfg = config.load()
+    global _counter
+    _counter = _COUNTERS.get(args.mode)
 
     # Stop a recording in progress (works without a tray — bind a hotkey to it).
     if args.mode == "record" and args.stop:
@@ -264,13 +332,26 @@ def main(argv=None):
 
     # 'tray' is the background app and must not take the capture lock.
     if args.mode == "tray":
-        from . import tray
+        from . import kde, tray
+        try:
+            kde.refresh_launchers()  # does nothing where there are none
+        except Exception:
+            pass
         return tray.run_tray(cfg) or 0
 
     # Settings is a normal window, not a capture — no lock needed.
     if args.mode == "settings":
         from .settings import SettingsWindow
         SettingsWindow(cfg).run()
+        return 0
+
+    # The history isn't a capture either.
+    if args.mode == "history":
+        from . import gallery
+        gallery.HistoryWindow().run()
+        return 0
+    if args.mode == "reopen":
+        mode_reopen(cfg, args.id)
         return 0
 
     # Launched from the panel menu? The COSMIC panel keeps its tray menu open
@@ -290,9 +371,9 @@ def main(argv=None):
     from . import lock
     global _capture_lock
     capture_lock = _capture_lock = lock.SingleInstance("capture")
-    if not capture_lock.acquire():
-        export.notify("CosmicShot", "A capture is already in progress.")
+    if not capture_lock.acquire() and not _wait_for_pick(capture_lock, args.mode):
         return 0
+    lock.clear_picking()
 
     try:
         if args.mode == "region":

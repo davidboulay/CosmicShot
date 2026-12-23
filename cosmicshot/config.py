@@ -1,6 +1,7 @@
 """Persistent configuration and shared defaults."""
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -11,12 +12,18 @@ CONFIG_FILE = CONFIG_DIR / "config.json"
 # COSMIC dock can match windows to the installed .desktop entry and icon.
 APP_ID = "cosmicshot"
 APP_NAME = "CosmicShot"
-VERSION = "1.9.2"                       # single source of truth; matches the git tag
+VERSION = "1.10.0"                      # single source of truth; matches the git tag
 GITHUB_REPO = "davidboulay/CosmicShot"  # for the update check
 ICON_FILE = str(Path(__file__).resolve().parent / "cosmicshot.png")  # bundled fallback
 # Red ⏹ stop button shown in the panel while a recording is in progress.
 STOP_ICON_NAME = "cosmicshot-stop"
 STOP_ICON_FILE = str(Path(__file__).resolve().parent / "cosmicshot-stop.png")
+
+
+def command():
+    """How to start another CosmicShot process."""
+    exe = shutil.which("cosmicshot")
+    return [exe] if exe else [sys.executable, "-m", "cosmicshot"]
 
 
 def icon_path():
@@ -35,6 +42,9 @@ DEFAULTS = {
     "ask_save_location": False,
     # Filename pattern; strftime tokens allowed.
     "filename_pattern": "CosmicShot_%Y-%m-%d_%H-%M-%S.png",
+    # Recent screenshots: how many to keep (with their annotations) so they can
+    # be reopened from the panel menu or the editor. 0 = keep none.
+    "history_size": 10,
     # Default annotation appearance.
     "default_color": "#ff3b30",   # CleanShot-ish red
     "default_width": 4,
@@ -97,6 +107,8 @@ DEFAULTS = {
     "auto_update": True,
     # Last version we already prompted about, so we ask once per version.
     "update_prompted_version": "",
+    # Anonymous usage stats, once a day (see telemetry.py). On by default.
+    "usage_stats": True,
     # Global keyboard shortcuts written into COSMIC's custom-shortcuts config.
     # Maps an action id -> accelerator string like "Super+Shift+S" ("" = unset).
     # Empty by default; set them in Settings.
