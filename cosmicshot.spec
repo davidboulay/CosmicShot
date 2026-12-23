@@ -97,6 +97,11 @@ done
 %{_datadir}/icons/hicolor/*/apps/cosmicshot.png
 
 %changelog
+* Wed Dec 23 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.11.0-1
+- Settings > Capture & Editor: copy automatically on capture, notifications,
+  default tool, and remembering the last color and thickness (by Abhishumat)
+- Changing a setting no longer undoes one saved by another CosmicShot window
+
 * Wed Dec 23 2026 David Boulay <89959743+davidboulay@users.noreply.github.com> - 1.10.0-1
 - Recent screenshots: reopen the last captures, annotations included, from the
   panel menu or the editor; Settings sets how many are kept (10 by default)
